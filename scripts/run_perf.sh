@@ -15,7 +15,7 @@ OUT="${OUT:-out/logs/$(basename "$BIN").perf.csv}"
 mkdir -p "$(dirname "$OUT")"
 
 $PIN perf stat -r "$REPEAT" \
-  -e cycles,instructions,branches,branch-misses,cache-references,cache-misses \
+  -e cycles,instructions,branch-misses,branch-loads,branch-load-misses,cache-references,cache-misses \
   -x, -- \
   "$BIN" "${@:2}" 2> "$OUT"
 

@@ -7,6 +7,7 @@
 *   **OS**: Ubuntu 20.04 (Linux 5.4.0-216-generic aarch64)
 *   **编译器**: 毕昇编译器 5.0.0.2
 *   **测量工具**: `perf stat -r 15` (绑定 CPU0)
+*   **说明**: 本机 `perf` 不支持 `branches/branch-instructions` 事件，使用 `branch-loads/branch-load-misses` 与 `branch-misses` 作为分支相关对比指标。
 
 ## 2. 实验方法与数据
 
@@ -24,15 +25,16 @@
 
 ### 2.2 PGO 分支预测优化 (Profile Guided Optimization)
 
-| 版本 | Cycles | Instructions | Branch Misses | Speedup |
+| 版本 | Cycles | Instructions | Branch Load Miss Rate (`branch-load-misses/branch-loads`) | Speedup (Cycles) |
 | :--- | :--- | :--- | :--- | :--- |
-| Baseline (-O3) | 1,633,970,581 | 4,485,464,650 | 15,013,794 | 1.00x |
-| PGO Only | 1,644,926,068 | 4,620,368,635 | 15,010,549 | 0.99x |
-| **PGO + LTO + Inline** | **1,608,944,266** | **3,690,533,454** | 15,791,347 | **1.02x** |
+| Baseline (-O3) | 1,634,210,026 | 4,485,517,824 | 2.02% | 1.00x |
+| PGO Only | 1,645,240,768 | 4,620,378,896 | 1.64% | 0.99x |
+| **PGO + LTO + Inline** | **1,617,772,661** | **3,705,542,220** | 4.48% | **1.01x** |
 
 **分析**:
-*   **PGO 单独效果有限**: 在此特定示例中，仅开启 PGO 并没有带来明显的性能提升，Branch Misses 数量基本持平。这可能是因为示例中的随机分支模式 (`r % 10`) 即使有 Profile 信息也难以被静态分支预测器完美覆盖，或者 Baseline 的静态预测已经足够好。
-*   **组合优化有效**: 当结合 `PGO + LTO + Aggressive Inline` 时，指令数显著下降了约 18% (44.8亿 -> 36.9亿)。虽然 Branch Misses 没有改善，但总指令数的减少带来了微弱的性能提升 (Cycles 减少约 1.5%)。这证明了组合优化能挖掘出单一手段无法触及的优化空间。
+*   **口径说明**: 由于本机 `perf` 不支持 `branches/branch-instructions`，本节以 `branch-load-misses/branch-loads` 作为“分支相关失误率”替代指标（见 `scripts/run_perf.sh`）。
+*   **PGO 单独效果有限**: `PGO Only` 的 cycles 基本持平（略慢），同时 miss rate 从 2.02% 降到 1.64%，说明 profile 可能改善了部分分支/跳转行为，但不足以转化为整体加速；这也可能与示例分支模式偏随机（`r % 10`）有关。
+*   **组合优化主要来自“减少工作量”**: `PGO + LTO + Inline` 的 instructions 明显下降（约 17%），带来小幅 cycles 改善（约 1%）。该版本 miss rate 反而上升，说明此次收益更像来自跨模块优化/内联/布局带来的指令数压缩，而不是分支预测命中率提升。
 
 ### 2.3 自定义 -mllvm SAD 模式识别
 

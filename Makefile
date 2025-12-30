@@ -1,5 +1,6 @@
 CC := clang
 CFLAGS := -O3 -mcpu=native
+PGO_OPT_FLAGS := -flto=thin -mllvm -enable-aggressive-inline
 OUT_DIR := out
 BIN_DIR := $(OUT_DIR)/bin
 PROF_RAW_DIR := $(OUT_DIR)/profraw
@@ -31,6 +32,7 @@ pgo: dirs
 	@echo "=== Running PGO Demo ==="
 	# 1. Baseline
 	$(CC) $(CFLAGS) src/pgo_demo/main.c -o $(BIN_DIR)/pgo_O3
+	@rm -f $(PROF_RAW_DIR)/pgo_*.profraw $(PROF_RAW_DIR)/pgo_opt_*.profraw || true
 	
 	# 2. PGO Generation
 	$(CC) $(CFLAGS) -fprofile-generate src/pgo_demo/main.c -o $(BIN_DIR)/pgo_gen
@@ -43,8 +45,13 @@ pgo: dirs
 	# 4. PGO Use
 	$(CC) $(CFLAGS) -fprofile-use=$(PROF_DATA_DIR)/pgo.profdata src/pgo_demo/main.c -o $(BIN_DIR)/pgo_use
 	
-	# 5. PGO + LTO + Aggressive Inline (Advanced)
-	$(CC) $(CFLAGS) -flto=thin -mllvm -enable-aggressive-inline -fprofile-use=$(PROF_DATA_DIR)/pgo.profdata src/pgo_demo/main.c -o $(BIN_DIR)/pgo_use_opt
+	# 5. PGO + LTO + Aggressive Inline (Advanced, strict)
+	#    IMPORTANT: generate/use must use the same flags to avoid profile hash mismatch.
+	$(CC) $(CFLAGS) $(PGO_OPT_FLAGS) -fprofile-generate src/pgo_demo/main.c -o $(BIN_DIR)/pgo_gen_opt
+	LLVM_PROFILE_FILE="$(PROF_RAW_DIR)/pgo_opt_%p.profraw" $(BIN_DIR)/pgo_gen_opt > /dev/null
+	LLVM_PROFILE_FILE="$(PROF_RAW_DIR)/pgo_opt_%p.profraw" $(BIN_DIR)/pgo_gen_opt > /dev/null
+	llvm-profdata merge $(PROF_RAW_DIR)/pgo_opt_*.profraw -o $(PROF_DATA_DIR)/pgo_opt.profdata
+	$(CC) $(CFLAGS) $(PGO_OPT_FLAGS) -fprofile-use=$(PROF_DATA_DIR)/pgo_opt.profdata src/pgo_demo/main.c -o $(BIN_DIR)/pgo_use_opt
 
 	@echo "Measuring Baseline..."
 	./scripts/run_perf.sh $(BIN_DIR)/pgo_O3
