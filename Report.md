@@ -9,8 +9,8 @@
 *   **GCC**: gcc 9.4.0 (Ubuntu 20.04)
 *   **测量工具**: `perf stat -r 15` (绑定 CPU0)
 *   **说明**:
-	*   本机 `perf` 不支持 `branches/branch-instructions` 事件；可用 `perf list | grep -i branch` 查看可用事件。
-	*   本报告使用 `branch-load-misses/branch-loads` 作为“分支相关现象”的替代观测指标，但它**不等价于**“分支预测失败率”。
+    *   本机 `perf` 不支持 `branches/branch-instructions` 事件；可用 `perf list | grep -i branch` 查看可用事件。
+    *   本报告使用 `branch-load-misses/branch-loads` 作为“分支相关现象”的替代观测指标，但它**不等价于**“分支预测失败率”。
 
 ## 2. 实验方法与数据
 
@@ -25,7 +25,7 @@
 ### 2.1 LTO 跨文件内联 (Cross-Module Inlining)
 
 | 版本 | Task Clock (msec) | Cycles | Instructions | IPC | Speedup (Task Clock) |
-| :--- | :--- | :--- | :--- | :--- |
+| :--- | :--- | :--- | :--- | :--- | :--- |
 | Baseline (-O3) | 538.91 | 1,603,476,929 | 3,001,971,272 | 1.87 | 1.00x |
 | LTO (-flto) | 265.95 | 796,064,747 | 1,801,280,399 | 2.26 | **2.03x** |
 
@@ -38,16 +38,16 @@
 
 *   `out/bin/lto_O3`：可观察到对 `foo` 的调用（示例）
 
-	```
-	156: 794:       9400000f        bl      7d0 <foo>
-	```
+    ```
+    156: 794:       9400000f        bl      7d0 <foo>
+    ```
 
 *   `out/bin/lto_O3_flto`：未观察到 `bl ... <foo>`，符合“LTO 跨模块内联后调用消失”的预期。
 
 ### 2.2 PGO 分支预测优化 (Profile Guided Optimization)
 
 | 版本 | Task Clock (msec) | Cycles | Instructions | Branch Load Miss Rate (`branch-load-misses/branch-loads`) | Speedup (Task Clock) |
-| :--- | :--- | :--- | :--- | :--- |
+| :--- | :--- | :--- | :--- | :--- | :--- |
 | Baseline (-O3) | 545.38 | 1,633,305,001 | 4,485,363,557 | 2.02% | 1.00x |
 | PGO Only | 548.99 | 1,644,535,967 | 4,620,332,233 | 1.64% | 0.99x |
 | **PGO + LTO + Inline** | **540.44** | **1,618,860,681** | **3,705,540,512** | 4.51% | **1.01x** |
@@ -60,13 +60,13 @@
 ### 2.3 自定义 -mllvm SAD 模式识别
 
 | 版本 | Task Clock (msec) | Cycles | Instructions | Speedup (Task Clock, vs Off) |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :--- | :--- | :--- |
 | SAD Off (强制关闭) | 50.35 | 148,068,612 | 267,468,531 | 1.00x |
 | SAD On (强制开启) | 45.31 | 133,401,483 | 259,095,758 | **1.11x** |
 | Default (默认) | 45.36 | 133,118,933 | 259,081,941 | 1.11x |
 
 **分析**:
-*   **优化生效**: 强制开启 SAD 模式识别 (`-sad-pattern-recognition=true`) 相比强制关闭，Cycles 减少了约 10%，带来了 1.11 倍的加速比。
+*   **优化生效**: 强制开启 SAD 模式识别 (`-sad-pattern-recognition=true`) 相比强制关闭，`task-clock` 从 50.35 msec 降到 45.31 msec（约 1.11x 加速），同时 cycles 也减少约 10%。
 *   **默认行为**: 默认情况下的性能介于两者之间，非常接近开启状态，说明毕昇编译器默认已经启用了该优化或类似的优化策略。
 *   **原理**: 编译器识别到了 `sum += abs(a[i] - b[i])` 的计算模式，并将其替换为更高效的指令序列 (如 SIMD 指令)，从而减少了循环内的开销。
 
@@ -83,7 +83,7 @@
 ### 4.1 LTO：GCC vs 毕昇
 
 | 编译器/版本 | Task Clock (msec) | Cycles | Instructions | IPC | Speedup (Task Clock, vs 同编译器 O3) |
-| :--- | :--- | :--- | :--- | :--- |
+| :--- | :--- | :--- | :--- | :--- | :--- |
 | GCC O3 | 534.86 | 1,602,159,900 | 3,001,674,703 | 1.87 | 1.00x |
 | GCC O3 + LTO | 265.84 | 796,175,545 | 1,801,273,408 | 2.26 | **2.01x** |
 | 毕昇 O3 | 538.91 | 1,603,476,929 | 3,001,971,272 | 1.87 | 1.00x |
@@ -96,7 +96,7 @@
 说明：GCC 的 PGO 使用 gcov 风格的 profile（`-fprofile-generate/-fprofile-use`），毕昇示例使用 LLVM 的 `llvm-profdata` 流程；两者都属于 PGO，但 profile 文件格式与工具链不同。
 
 | 编译器/版本 | Task Clock (msec) | Cycles | Instructions | Branch Load Miss Rate | Speedup (Task Clock, vs 同编译器 O3) |
-| :--- | :--- | :--- | :--- | :--- |
+| :--- | :--- | :--- | :--- | :--- | :--- |
 | GCC O3 | 781.64 | 2,340,398,244 | 6,614,365,926 | 1.11% | 1.00x |
 | GCC O3 + PGO | 746.22 | 2,234,675,120 | 5,592,774,943 | 2.09% | **1.05x** |
 | 毕昇 O3 | 545.38 | 1,633,305,001 | 4,485,363,557 | 2.02% | 1.00x |
@@ -108,7 +108,7 @@
 ### 4.3 SAD：GCC vs 毕昇（-mllvm 对照）
 
 | 编译器/版本 | Task Clock (msec) | Cycles | Instructions | IPC |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :--- | :--- | :--- |
 | GCC O3 | 64.89 | 192,340,279 | 326,260,549 | 1.70 |
 | 毕昇 O3 (Default) | 45.36 | 133,118,933 | 259,081,941 | 1.95 |
 | 毕昇 O3 (SAD Off) | 50.35 | 148,068,612 | 267,468,531 | 1.81 |
