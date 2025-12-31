@@ -1,0 +1,8 @@
+50.35,msec,task-clock,0.30%,50348073,100.00,0.971,CPUs utilized
+148068612,,cycles,0.26%,50501159,100.00,2.941,GHz
+267468531,,instructions,0.01%,50501159,100.00,1.81,insn per cycle
+65215,,branch-misses,1.60%,50501159,100.00,,
+31027097,,branch-loads,0.02%,50501159,100.00,616.252,M/sec
+65215,,branch-load-misses,1.60%,50501159,100.00,1.295,M/sec
+70851360,,cache-references,0.02%,50501159,100.00,1407.231,M/sec
+919987,,cache-misses,0.24%,50501159,100.00,1.298,of all cache refs
